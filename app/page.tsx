@@ -60,6 +60,7 @@ export default function VoiceGenApp() {
   const [format, setFormat] = useState('MP3');
   const [bitrate, setBitrate] = useState('320kbps');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -133,6 +134,7 @@ export default function VoiceGenApp() {
     if (!topic && !script) return;
     
     setIsGenerating(true);
+    setError(null);
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (userApiKey) headers['x-gemini-api-key'] = userApiKey;
 
@@ -145,7 +147,19 @@ export default function VoiceGenApp() {
           headers,
           body: JSON.stringify({ topic, language })
         });
+        
+        const contentType = scriptRes.headers.get('content-type');
+        if (!scriptRes.ok || !contentType || !contentType.includes('application/json')) {
+          const text = await scriptRes.text();
+          throw new Error(`Script generation failed (${scriptRes.status}): ${text.slice(0, 100)}`);
+        }
+
         const scriptData = await scriptRes.json();
+        
+        if (scriptData.error) {
+          throw new Error(scriptData.error);
+        }
+
         if (scriptData.script) {
           finalScript = scriptData.script;
           setScript(finalScript);
@@ -164,7 +178,19 @@ export default function VoiceGenApp() {
           speaker
         })
       });
+
+      const contentType = voiceRes.headers.get('content-type');
+      if (!voiceRes.ok || !contentType || !contentType.includes('application/json')) {
+        const text = await voiceRes.text();
+        throw new Error(`Voice generation failed (${voiceRes.status}): ${text.slice(0, 100)}`);
+      }
+
       const voiceData = await voiceRes.json();
+      
+      if (voiceData.error) {
+        throw new Error(voiceData.error);
+      }
+
       if (voiceData.audio) {
         const url = `data:audio/wav;base64,${voiceData.audio}`;
         setAudioUrl(url);
@@ -176,8 +202,9 @@ export default function VoiceGenApp() {
         }
         setCurrentTime(0);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setError(err.message || 'Failed to generate content. Please try again.');
     } finally {
       setIsGenerating(false);
     }
@@ -407,6 +434,25 @@ export default function VoiceGenApp() {
             </div>
           </div>
         </div>
+
+        {error && (
+          <motion.div 
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mx-5 p-4 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center gap-3"
+          >
+            <div className="w-8 h-8 rounded-full bg-red-500/20 flex items-center justify-center shrink-0">
+              <X className="w-4 h-4 text-red-500" />
+            </div>
+            <div className="flex-1">
+              <p className="text-[10px] font-black uppercase tracking-widest text-red-500 mb-0.5">Error Occurred</p>
+              <p className="text-xs text-neutral-400 leading-tight">{error}</p>
+            </div>
+            <button onClick={() => setError(null)} className="p-1 hover:bg-white/5 rounded-lg transition-colors">
+              <X className="w-3.5 h-3.5 text-neutral-600" />
+            </button>
+          </motion.div>
+        )}
 
         <motion.button 
           whileHover={{ scale: 1.02, translateY: -2 }}

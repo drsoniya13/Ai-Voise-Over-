@@ -2,16 +2,15 @@ import { GoogleGenAI } from "@google/genai";
 
 export function getAi(apiKey?: string) {
   const key = apiKey || process.env.GEMINI_API_KEY;
-  if (!key) {
+  
+  if (!key || key === 'dummy_key') {
     if (typeof window === 'undefined') {
-      // Server side - maybe we are in a build environment without keys
-      console.warn("GEMINI_API_KEY is not set. AI features will require a manual key provided in headers or settings.");
+      console.warn("GEMINI_API_KEY is not set or invalid.");
     }
-    // Return a dummy client or throw later when actually calling
-    return new GoogleGenAI({ apiKey: key || 'dummy_key' });
   }
+
   return new GoogleGenAI({
-    apiKey: key,
+    apiKey: key || 'dummy_key',
     httpOptions: {
       headers: {
         'User-Agent': 'aistudio-build',
@@ -19,9 +18,6 @@ export function getAi(apiKey?: string) {
     }
   });
 }
-
-// Remove the global 'ai' constant that was crashing at module load
-// export const ai = getAi();
 
 export async function generateScript(topic: string, language: string, apiKey?: string) {
   const client = getAi(apiKey);
