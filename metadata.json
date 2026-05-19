@@ -1,0 +1,6 @@
+{
+  "name": "VoiceGen",
+  "description": "Professional AI Voice Generator with human-like Bengali, English, and Hindi voices. Features topic-to-script generation and customizable tones.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
